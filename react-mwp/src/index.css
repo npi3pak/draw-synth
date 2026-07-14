@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@theme {
+    --color-void: #0a0b0d;
+    --color-panel: #101216;
+    --color-panel-line: #1f232b;
+    --color-accent: #56b6c2;
+    --color-muted: #8b93a1;
+    --color-template: #262a33;
+}
+
+html,
+body,
+#root {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: #0a0b0d;
+    color: #d6dae2;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+
+canvas {
+    display: block;
+    touch-action: none;
+}
