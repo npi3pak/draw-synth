@@ -88,6 +88,11 @@ export const waveTemplates = {
     square: (n: number): Samples => createSamples(n, (t) => (t < 0.5 ? 1 : 0)),
     triangle: (n: number): Samples =>
         createSamples(n, (t) => (t < 0.5 ? t * 2 : 2 - t * 2)),
+    tr808: (n: number): Samples =>
+        createSamples(n, (t) => {
+            const k = 2.4
+            return 0.5 + (0.5 * Math.tanh(k * Math.sin(t * TAU))) / Math.tanh(k)
+        }),
 }
 
 export const stageTemplates = {

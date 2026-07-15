@@ -35,10 +35,10 @@ export const Oscilloscope = ({ engine }: Props) => {
                         if (i > 0) ctx.lineTo(i, y)
                         i += 1
                     }
-                    ctx.strokeStyle = '#56b6c2'
+                    ctx.strokeStyle = '#e83535'
                     ctx.lineWidth = 1.5
                     ctx.shadowBlur = 10
-                    ctx.shadowColor = '#56b6c2'
+                    ctx.shadowColor = '#e83535'
                     ctx.stroke()
                     ctx.shadowBlur = 0
                 }
@@ -52,7 +52,7 @@ export const Oscilloscope = ({ engine }: Props) => {
     return (
         <div ref={wrapRef} className="relative h-16 border-y border-panel-line bg-void/60">
             <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-            <span className="absolute left-3 top-1 text-[10px] uppercase tracking-[0.2em] text-slate-600">
+            <span className="absolute left-3 top-1 font-display text-[10px] uppercase tracking-[0.2em] text-muted">
                 scope
             </span>
         </div>

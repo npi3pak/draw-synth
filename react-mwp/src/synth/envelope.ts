@@ -10,6 +10,30 @@ export const createDefaultEnvelope = (id: string): Envelope => ({
     release: { ms: 400, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
 })
 
+export const ENV_PRESETS: Record<string, (id: string) => Envelope> = {
+    kick: (id) => ({
+        id,
+        attack: { ms: 2, samples: stageTemplates.rise(STAGE_RESOLUTION) },
+        decay: { ms: 280, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
+        sustain: { level: 0 },
+        release: { ms: 60, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
+    }),
+    pluck: (id) => ({
+        id,
+        attack: { ms: 3, samples: stageTemplates.rise(STAGE_RESOLUTION) },
+        decay: { ms: 200, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
+        sustain: { level: 0.05 },
+        release: { ms: 160, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
+    }),
+    pad: (id) => ({
+        id,
+        attack: { ms: 700, samples: stageTemplates.expRise(STAGE_RESOLUTION) },
+        decay: { ms: 500, samples: stageTemplates.fall(STAGE_RESOLUTION) },
+        sustain: { level: 0.85 },
+        release: { ms: 900, samples: stageTemplates.expFall(STAGE_RESOLUTION) },
+    }),
+}
+
 export const attackValue = (env: Envelope, phase: number): number =>
     sampleAt(env.attack.samples, phase)
 

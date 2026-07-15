@@ -1,12 +1,44 @@
 @import 'tailwindcss';
 
+@font-face {
+    font-family: 'Space Mono';
+    src: url('/fonts/SpaceMono-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Space Mono';
+    src: url('/fonts/SpaceMono-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/fonts/Orbitron.ttf') format('truetype');
+    font-weight: 400 900;
+    font-display: swap;
+}
+
 @theme {
-    --color-void: #0a0b0d;
-    --color-panel: #101216;
-    --color-panel-line: #1f232b;
-    --color-accent: #56b6c2;
-    --color-muted: #8b93a1;
-    --color-template: #262a33;
+    --color-void: #090909;
+    --color-panel: #0d0d0d;
+    --color-panel-alt: #0b0b0b;
+    --color-panel-line: #1c1c1c;
+    --color-panel-bright: #282828;
+
+    --color-accent: #e83535;
+    --color-accent-dim: #7a1515;
+    --color-accent2: #e87d35;
+    --color-accent2-dim: #7a3a15;
+
+    --color-fg: #e0e0d8;
+    --color-muted: #6f6f68;
+    --color-template: #282828;
+
+    --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-display: 'Orbitron', 'Space Mono', ui-sans-serif, sans-serif;
 }
 
 html,
@@ -17,9 +49,9 @@ body,
 
 body {
     margin: 0;
-    background: #0a0b0d;
-    color: #d6dae2;
-    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: #090909;
+    color: #e0e0d8;
+    font-family: var(--font-mono);
     overflow: hidden;
     user-select: none;
 }

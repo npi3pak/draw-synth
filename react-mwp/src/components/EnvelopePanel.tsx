@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCanvas, pointerNorm } from './useCanvas'
 import { paintLine, clamp01, sampleAt } from '../synth/curve'
+import { ENV_PRESETS } from '../synth/envelope'
 import { lfoRateHz } from '../synth/modulation'
 import { LFO_SYNCS } from '../synth/types'
 import type { SynthEngine } from '../synth/engine'
@@ -26,9 +27,9 @@ const TARGETS: { id: ModTargetId; label: string }[] = [
     { id: 'amp', label: 'Amp' },
     { id: 'morph', label: 'Morph' },
 ]
-const ACCENT = '#56b6c2'
-const MUTED = '#8b93a1'
-const HOT = '#e5a94e'
+const ACCENT = '#e83535'
+const MUTED = '#6f6f68'
+const HOT = '#e87d35'
 
 type Rect = { x: number; w: number }
 
@@ -161,7 +162,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
     return (
         <section className="flex flex-col h-full">
             <header className="flex items-center gap-2 px-3 py-2 border-b border-panel-line">
-                <span className="text-[11px] uppercase tracking-[0.2em] text-muted">Mod</span>
+                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-muted">Mod</span>
                 <div className="flex gap-1 ml-1">
                     {TARGETS.map((t) => (
                         <button
@@ -169,7 +170,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                             onClick={() => setTarget(t.id)}
                             className="px-2 py-0.5 rounded text-xs border transition-colors"
                             style={{
-                                borderColor: target === t.id ? ACCENT : '#1f232b',
+                                borderColor: target === t.id ? ACCENT : '#1c1c1c',
                                 color: target === t.id ? ACCENT : MUTED,
                             }}
                         >
@@ -182,7 +183,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                         onClick={toggleActive}
                         className="px-2 py-0.5 rounded text-xs border transition-colors"
                         style={{
-                            borderColor: lane.active ? HOT : '#1f232b',
+                            borderColor: lane.active ? HOT : '#1c1c1c',
                             color: lane.active ? HOT : MUTED,
                         }}
                     >
@@ -196,7 +197,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                             onClick={() => setMode(m)}
                             className="px-2 py-0.5 rounded text-xs uppercase border transition-colors"
                             style={{
-                                borderColor: lane.mode === m ? ACCENT : '#1f232b',
+                                borderColor: lane.mode === m ? ACCENT : '#1c1c1c',
                                 color: lane.mode === m ? ACCENT : MUTED,
                             }}
                         >
@@ -216,7 +217,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                                     onClick={() => setStage(name)}
                                     className="px-2 py-0.5 rounded capitalize border transition-colors"
                                     style={{
-                                        borderColor: stage === name ? ACCENT : '#1f232b',
+                                        borderColor: stage === name ? ACCENT : '#1c1c1c',
                                         color: stage === name ? ACCENT : MUTED,
                                     }}
                                 >
@@ -226,22 +227,39 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                         </div>
                         {stage !== 'sustain' && (
                             <label className="flex items-center gap-2 ml-2">
-                                <span className="text-slate-500 capitalize">{stage} ms</span>
+                                <span className="text-muted capitalize">{stage} ms</span>
                                 <input
                                     type="number"
                                     min={1}
                                     max={8000}
                                     value={env[stage].ms}
                                     onChange={(e) => setMs(stage, Number(e.target.value))}
-                                    className="w-20 bg-void border border-panel-line rounded px-2 py-0.5 font-mono text-slate-300"
+                                    className="w-20 bg-void border border-panel-line rounded px-2 py-0.5 font-mono text-fg"
                                 />
                             </label>
                         )}
                         {stage === 'sustain' && (
-                            <span className="ml-2 text-slate-500 font-mono">
+                            <span className="ml-2 text-muted font-mono">
                                 level {env.sustain.level.toFixed(2)} — drag
                             </span>
                         )}
+                        <span className="ml-auto flex items-center gap-1">
+                            <span className="text-muted mr-0.5">preset</span>
+                            {Object.keys(ENV_PRESETS).map((name) => (
+                                <button
+                                    key={name}
+                                    onClick={() =>
+                                        onChangeLane(target, {
+                                            ...lane,
+                                            env: ENV_PRESETS[name](env.id),
+                                        })
+                                    }
+                                    className="px-1.5 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
+                                >
+                                    {name}
+                                </button>
+                            ))}
+                        </span>
                     </>
                 )}
                 {lane.mode === 'lfo' && (
@@ -253,7 +271,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                                     onClick={() => setSync(s)}
                                     className="px-1.5 py-0.5 rounded font-mono border transition-colors"
                                     style={{
-                                        borderColor: lane.lfo.sync === s ? ACCENT : '#1f232b',
+                                        borderColor: lane.lfo.sync === s ? ACCENT : '#1c1c1c',
                                         color: lane.lfo.sync === s ? ACCENT : MUTED,
                                     }}
                                 >
@@ -262,7 +280,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                             ))}
                         </div>
                         <label className="flex items-center gap-2 ml-2">
-                            <span className="text-slate-500">depth</span>
+                            <span className="text-muted">depth</span>
                             <input
                                 type="range"
                                 min={0}
@@ -270,10 +288,10 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                                 step={0.01}
                                 value={lane.lfo.depth}
                                 onChange={(e) => setDepth(Number(e.target.value))}
-                                className="w-24 accent-[#56b6c2]"
+                                className="w-24 accent-[#e83535]"
                             />
                         </label>
-                        <span className="ml-auto font-mono text-slate-500">
+                        <span className="ml-auto font-mono text-muted">
                             {lfoRateHz(bpm, lane.lfo.sync).toFixed(2)} Hz
                         </span>
                     </>
@@ -291,7 +309,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                     onPointerLeave={onUp}
                 />
                 {dimmed && (
-                    <span className="absolute inset-0 flex items-center justify-center text-xs text-slate-500 pointer-events-none">
+                    <span className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
                         morph off — enable to modulate wave blend
                     </span>
                 )}
@@ -358,7 +376,7 @@ const drawEnvView = (
         ctx.lineTo(w, h)
         ctx.lineTo(0, h)
         ctx.closePath()
-        ctx.fillStyle = '#e5a94e2e'
+        ctx.fillStyle = '#e87d352e'
         ctx.fill()
         ctx.restore()
     }
@@ -371,7 +389,7 @@ const drawEnvView = (
     ctx.stroke()
     ctx.shadowBlur = 0
 
-    ctx.fillStyle = '#56b6c218'
+    ctx.fillStyle = '#e8353518'
     ctx.fillRect(rects[stage].x, 0, rects[stage].w, h)
 
     if (play.phase !== 'idle' && play.phase !== 'lfo') {
@@ -417,7 +435,7 @@ const drawLfo = (
 }
 
 const drawPlayhead = (ctx: CanvasRenderingContext2D, px: number, y: number, h: number) => {
-    ctx.strokeStyle = '#e5a94e66'
+    ctx.strokeStyle = '#e87d3566'
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(px, 0)

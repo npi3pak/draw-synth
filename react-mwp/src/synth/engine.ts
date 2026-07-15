@@ -65,6 +65,28 @@ export class SynthEngine {
         this.emit()
     }
 
+    morphViewSamples(): Samples | null {
+        if (!this.ctx) return null
+        if (this.waveforms.length < 2) return null
+        const now = this.ctx.currentTime
+        const lane = this.lanes.morph
+        const active = this.voices.size > 0
+        let value01 = 0
+        if (active && lane.mode === 'lfo') {
+            value01 = clamp01(sampleAt(lane.lfo.shape, lfoPhase(now, this.bpm, lane.lfo.sync)))
+        }
+        if (active && lane.mode === 'env') {
+            let best = 0
+            this.voices.forEach((voice) => {
+                const v = envelopeStateOf(voice, lane.env, now).value
+                if (v >= best) best = v
+            })
+            value01 = best
+        }
+        const pos = clamp01(value01 * lane.lfo.depth) * (this.waveforms.length - 1)
+        return this.morphedSamples(pos)
+    }
+
     morphedSamples(position: number): Samples {
         const k = this.waveforms.length
         if (k === 1) return this.waveforms[0].samples
