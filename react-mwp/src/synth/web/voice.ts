@@ -1,7 +1,7 @@
-import { buildAttackDecayCurve, buildReleaseCurve, envelopeStateAt } from './envelope'
-import { buildPeriodicWave } from './wavetable'
-import { midiToFreq } from './notes'
-import type { Envelope, EnvelopeState, ModLane, Samples, Waveform } from './types'
+import { buildAttackDecayCurve, buildReleaseCurve, envelopeStateAt } from '../core/envelope'
+import { midiToFreq } from '../core/notes'
+import { buildPeriodicWave } from './periodicWave'
+import type { Envelope, EnvelopeState, ModLane, Samples, Waveform } from '../core/types'
 
 export type Voice = {
     midi: number
@@ -9,9 +9,11 @@ export type Voice = {
     releaseTime: number | null
     releaseLevel: number
     ampMode: 'env' | 'lfo'
+    lastMorphPos: number
     envGain: GainNode
     oscillators: Map<string, OscillatorNode>
     gains: Map<string, GainNode>
+    noises: Map<string, AudioBufferSourceNode>
     morphOsc: OscillatorNode | null
 }
 
@@ -34,6 +36,7 @@ export const createVoice = (
     destination: AudioNode,
     midi: number,
     waveforms: Waveform[],
+    noiseBuffer: AudioBuffer | null,
     ampLane: ModLane,
     morphActive: boolean,
     morphSamples: Samples | null,
@@ -42,28 +45,47 @@ export const createVoice = (
     const envGain = ctx.createGain()
     envGain.connect(destination)
     const freq = midiToFreq(midi)
+    const count = Math.max(waveforms.length, 1)
     const oscillators = new Map<string, OscillatorNode>()
     const gains = new Map<string, GainNode>()
+    const noises = new Map<string, AudioBufferSourceNode>()
     let morphOsc: OscillatorNode | null = null
 
-    if (morphActive && waveforms.length > 1 && morphSamples) {
+    const oscWaves = waveforms.filter((w) => w.type === 'osc')
+    const noiseWaves = waveforms.filter((w) => w.type === 'noise')
+
+    noiseWaves.forEach((wave) => {
+        if (!noiseBuffer) return
+        const src = ctx.createBufferSource()
+        src.buffer = noiseBuffer
+        src.loop = true
+        const gain = ctx.createGain()
+        gain.gain.setValueAtTime(wave.gain / count, now)
+        src.connect(gain)
+        gain.connect(envGain)
+        src.start(now)
+        noises.set(wave.id, src)
+        gains.set(wave.id, gain)
+    })
+
+    if (morphActive && oscWaves.length > 1 && morphSamples) {
         const osc = ctx.createOscillator()
         osc.setPeriodicWave(buildPeriodicWave(ctx, morphSamples))
         osc.frequency.setValueAtTime(freq, now)
-        osc.detune.setValueAtTime(waveforms[0].semitones * 100, now)
+        osc.detune.setValueAtTime(oscWaves[0].semitones * 100, now)
         osc.connect(envGain)
         osc.start(now)
         morphOsc = osc
     }
 
     if (!morphOsc) {
-        waveforms.forEach((wave) => {
+        oscWaves.forEach((wave) => {
             const osc = ctx.createOscillator()
             osc.setPeriodicWave(buildPeriodicWave(ctx, wave.samples))
             osc.frequency.setValueAtTime(freq, now)
             osc.detune.setValueAtTime(wave.semitones * 100, now)
             const gain = ctx.createGain()
-            gain.gain.setValueAtTime(wave.gain / Math.max(waveforms.length, 1), now)
+            gain.gain.setValueAtTime(wave.gain / count, now)
             osc.connect(gain)
             gain.connect(envGain)
             osc.start(now)
@@ -80,9 +102,11 @@ export const createVoice = (
         releaseTime: null,
         releaseLevel: ampLane.env.sustain.level,
         ampMode: ampLane.mode,
+        lastMorphPos: -1,
         envGain,
         oscillators,
         gains,
+        noises,
         morphOsc,
     }
 }
@@ -93,9 +117,12 @@ export const envelopeStateOf = (voice: Voice, env: Envelope, now: number): Envel
     return envelopeStateAt(env, elapsed, now - voice.releaseTime, voice.releaseLevel)
 }
 
-const allOscillators = (voice: Voice): OscillatorNode[] => {
-    if (voice.morphOsc) return [voice.morphOsc]
-    return Array.from(voice.oscillators.values())
+const allSources = (voice: Voice): AudioScheduledSourceNode[] => {
+    const sources: AudioScheduledSourceNode[] = []
+    if (voice.morphOsc) sources.push(voice.morphOsc)
+    voice.oscillators.forEach((osc) => sources.push(osc))
+    voice.noises.forEach((src) => sources.push(src))
+    return sources
 }
 
 export const releaseVoice = (voice: Voice, ampLane: ModLane, now: number): number => {
@@ -106,7 +133,7 @@ export const releaseVoice = (voice: Voice, ampLane: ModLane, now: number): numbe
         voice.envGain.gain.setValueAtTime(current, now)
         voice.envGain.gain.linearRampToValueAtTime(0, now + 0.04)
         const stopAt = now + 0.06
-        allOscillators(voice).forEach((osc) => osc.stop(stopAt))
+        allSources(voice).forEach((src) => src.stop(stopAt))
         return stopAt
     }
     const startLevel = envelopeStateOf(voice, ampLane.env, now).value
@@ -118,12 +145,12 @@ export const releaseVoice = (voice: Voice, ampLane: ModLane, now: number): numbe
     voice.envGain.gain.setValueAtTime(startLevel, now)
     voice.envGain.gain.setValueCurveAtTime(relCurve, now, relSec)
     const stopAt = now + relSec + 0.02
-    allOscillators(voice).forEach((osc) => osc.stop(stopAt))
+    allSources(voice).forEach((src) => src.stop(stopAt))
     return stopAt
 }
 
-export const stopVoiceNow = (voice: Voice, now: number): void => {
-    allOscillators(voice).forEach((osc) => osc.stop(now))
+export const killVoice = (voice: Voice, now: number): void => {
     voice.envGain.gain.cancelScheduledValues(now)
-    voice.envGain.gain.setValueAtTime(0, now)
+    voice.envGain.gain.setTargetAtTime(0, now, 0.005)
+    allSources(voice).forEach((src) => src.stop(now + 0.03))
 }

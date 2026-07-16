@@ -5,7 +5,8 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "tsc -b && vite build",
+        "build": "npm run check:core && tsc -b && vite build",
+        "check:core": "! grep -rn 'AudioContext\\|AudioNode\\|GainNode\\|OscillatorNode\\|BiquadFilter\\|AudioBuffer\\|PeriodicWave\\|window\\.\\|document\\.\\|requestAnimationFrame' src/synth/core",
         "preview": "vite preview"
     },
     "dependencies": {

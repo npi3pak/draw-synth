@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCanvas, pointerNorm } from './useCanvas'
-import { paintLine, clamp01, sampleAt } from '../synth/curve'
-import { ENV_PRESETS } from '../synth/envelope'
-import { lfoRateHz, LFO_SHAPE_PRESETS } from '../synth/modulation'
-import { cloneEnv, cloneSamples } from '../synth/presets'
-import { LFO_RESOLUTION, LFO_SYNCS } from '../synth/types'
-import type { SynthEngine } from '../synth/engine'
+import { paintLine, clamp01, sampleAt } from '../synth/core/curve'
+import { ENV_PRESETS } from '../synth/core/envelope'
+import { lfoRateHz, LFO_SHAPE_PRESETS } from '../synth/core/modulation'
+import { cloneEnv, cloneSamples } from '../synth/core/presets'
+import { LFO_RESOLUTION, LFO_SYNCS } from '../synth/core/types'
+import type { SynthEngine } from '../synth/web/engine'
 import type {
     Envelope,
     EnvelopeStageName,
@@ -14,7 +14,7 @@ import type {
     ModLane,
     ModTargetId,
     Samples,
-} from '../synth/types'
+} from '../synth/core/types'
 
 type EnvPreset = { name: string; env: Envelope }
 type LfoPreset = { name: string; samples: Samples }
@@ -30,7 +30,10 @@ const SUSTAIN_FRACTION = 0.22
 const STAGES: EnvelopeStageName[] = ['attack', 'decay', 'sustain', 'release']
 const TARGETS: { id: ModTargetId; label: string }[] = [
     { id: 'amp', label: 'Amp' },
-    { id: 'morph', label: 'Morph' },
+    { id: 'morph', label: 'Osc morph' },
+    { id: 'filterMorph', label: 'Flt morph' },
+    { id: 'filter1', label: 'Flt1' },
+    { id: 'filter2', label: 'Flt2' },
 ]
 const ACCENT = '#e83535'
 const MUTED = '#6f6f68'
@@ -190,18 +193,20 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
         setLfoPresets((prev) => [...prev, { name, samples: cloneSamples(lane.lfo.shape) }])
     }
 
-    const dimmed = target === 'morph' && !lane.active
+    const dimmed = target !== 'amp' && !lane.active
 
     return (
         <section className="flex flex-col h-full">
             <header className="flex items-center gap-2 px-3 py-2 border-b border-panel-line">
-                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-muted">Mod</span>
-                <div className="flex gap-1 ml-1">
+                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-muted shrink-0">
+                    Mod
+                </span>
+                <div className="flex gap-1 ml-1 overflow-x-auto min-w-0">
                     {TARGETS.map((t) => (
                         <button
                             key={t.id}
                             onClick={() => setTarget(t.id)}
-                            className="px-2 py-0.5 rounded text-xs border transition-colors"
+                            className="px-2 py-0.5 rounded text-xs border transition-colors whitespace-nowrap shrink-0"
                             style={{
                                 borderColor: target === t.id ? ACCENT : '#1c1c1c',
                                 color: target === t.id ? ACCENT : MUTED,
@@ -211,10 +216,10 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                         </button>
                     ))}
                 </div>
-                {target === 'morph' && (
+                {target !== 'amp' && (
                     <button
                         onClick={toggleActive}
-                        className="px-2 py-0.5 rounded text-xs border transition-colors"
+                        className="px-2 py-0.5 rounded text-xs border transition-colors shrink-0"
                         style={{
                             borderColor: lane.active ? HOT : '#1c1c1c',
                             color: lane.active ? HOT : MUTED,
@@ -223,7 +228,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                         {lane.active ? 'on' : 'off'}
                     </button>
                 )}
-                <div className="flex gap-1 ml-auto">
+                <div className="flex gap-1 ml-auto shrink-0">
                     {(['env', 'lfo'] as const).map((m) => (
                         <button
                             key={m}
@@ -370,7 +375,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                 />
                 {dimmed && (
                     <span className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
-                        morph off — enable to modulate wave blend
+                        {target} modulation off — enable to modulate
                     </span>
                 )}
             </div>

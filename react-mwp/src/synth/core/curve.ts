@@ -10,6 +10,16 @@ export const createSamples = (n: number, fn: (t: number) => number): Samples => 
     return out
 }
 
+export const createCycle = (n: number, fn: (t: number) => number): Samples => {
+    const out = new Float32Array(n)
+    let i = 0
+    while (i < n) {
+        out[i] = clamp01(fn(i / n))
+        i += 1
+    }
+    return out
+}
+
 export const clamp01 = (v: number): number => {
     if (v < 0) return 0
     if (v > 1) return 1
@@ -83,13 +93,13 @@ export const toBipolar = (samples: Samples): Float32Array => {
 const TAU = Math.PI * 2
 
 export const waveTemplates = {
-    sine: (n: number): Samples => createSamples(n, (t) => 0.5 + 0.5 * Math.sin(t * TAU)),
-    saw: (n: number): Samples => createSamples(n, (t) => 1 - t),
-    square: (n: number): Samples => createSamples(n, (t) => (t < 0.5 ? 1 : 0)),
+    sine: (n: number): Samples => createCycle(n, (t) => 0.5 + 0.5 * Math.sin(t * TAU)),
+    saw: (n: number): Samples => createCycle(n, (t) => 1 - t),
+    square: (n: number): Samples => createCycle(n, (t) => (t < 0.5 ? 1 : 0)),
     triangle: (n: number): Samples =>
-        createSamples(n, (t) => (t < 0.5 ? t * 2 : 2 - t * 2)),
+        createCycle(n, (t) => (t < 0.5 ? t * 2 : 2 - t * 2)),
     tr808: (n: number): Samples =>
-        createSamples(n, (t) => {
+        createCycle(n, (t) => {
             const k = 2.4
             return 0.5 + (0.5 * Math.tanh(k * Math.sin(t * TAU))) / Math.tanh(k)
         }),

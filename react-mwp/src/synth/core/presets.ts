@@ -1,8 +1,9 @@
 import { createLane } from './modulation'
 import { ENV_PRESETS } from './envelope'
+import { defaultFilter } from './filter'
 import { waveTemplates } from './curve'
 import { WAVE_RESOLUTION } from './types'
-import type { Envelope, ModLane, Patch, Samples, Waveform } from './types'
+import type { Envelope, FilterId, FilterState, ModLane, ModTargetId, Patch, Samples, Waveform } from './types'
 
 export const cloneSamples = (s: Samples): Samples => new Float32Array(s)
 
@@ -24,10 +25,25 @@ export const cloneLane = (l: ModLane): ModLane => ({
     lfo: { shape: cloneSamples(l.lfo.shape), sync: l.lfo.sync, depth: l.lfo.depth },
 })
 
+export const cloneFilter = (f: FilterState): FilterState => ({
+    enabled: f.enabled,
+    shapes: f.shapes.map(cloneSamples),
+    cutoff: f.cutoff,
+})
+
+const cloneLanes = (lanes: Record<ModTargetId, ModLane>): Record<ModTargetId, ModLane> => ({
+    amp: cloneLane(lanes.amp),
+    morph: cloneLane(lanes.morph),
+    filterMorph: cloneLane(lanes.filterMorph),
+    filter1: cloneLane(lanes.filter1),
+    filter2: cloneLane(lanes.filter2),
+})
+
 export const clonePatch = (p: Patch): Patch => ({
     bpm: p.bpm,
     waveforms: p.waveforms.map(cloneWave),
-    lanes: { amp: cloneLane(p.lanes.amp), morph: cloneLane(p.lanes.morph) },
+    lanes: cloneLanes(p.lanes),
+    filters: { f1: cloneFilter(p.filters.f1), f2: cloneFilter(p.filters.f2) },
 })
 
 const wave = (
@@ -35,7 +51,18 @@ const wave = (
     make: (n: number) => Samples,
     semitones = 0,
     gain = 0.8,
-): Waveform => ({ id, samples: make(WAVE_RESOLUTION), semitones, gain })
+): Waveform => ({ id, type: 'osc', samples: make(WAVE_RESOLUTION), semitones, gain })
+
+const baseLanes = (over?: Partial<Record<ModTargetId, ModLane>>): Record<ModTargetId, ModLane> => ({
+    amp: createLane('amp', 'env', true),
+    morph: createLane('morph', 'lfo', false),
+    filterMorph: createLane('filterMorph', 'lfo', false),
+    filter1: createLane('filter1', 'lfo', false),
+    filter2: createLane('filter2', 'lfo', false),
+    ...over,
+})
+
+const baseFilters = (): Record<FilterId, FilterState> => ({ f1: defaultFilter(), f2: defaultFilter() })
 
 const ampEnvLane = (env: Envelope): ModLane => {
     const lane = createLane('amp', 'env', true)
@@ -49,7 +76,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
         build: () => ({
             bpm: 120,
             waveforms: [wave('w1', waveTemplates.sine)],
-            lanes: { amp: createLane('amp', 'env', true), morph: createLane('morph', 'lfo', false) },
+            lanes: baseLanes(),
+            filters: baseFilters(),
         }),
     },
     {
@@ -60,7 +88,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
             return {
                 bpm: 120,
                 waveforms: [wave('w1', waveTemplates.tr808, -12, 0.95)],
-                lanes: { amp: ampEnvLane(env), morph: createLane('morph', 'lfo', false) },
+                lanes: baseLanes({ amp: ampEnvLane(env) }),
+                filters: baseFilters(),
             }
         },
     },
@@ -69,7 +98,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
         build: () => ({
             bpm: 120,
             waveforms: [wave('w1', waveTemplates.saw, 0, 0.7)],
-            lanes: { amp: ampEnvLane(ENV_PRESETS.pluck('amp')), morph: createLane('morph', 'lfo', false) },
+            lanes: baseLanes({ amp: ampEnvLane(ENV_PRESETS.pluck('amp')) }),
+            filters: baseFilters(),
         }),
     },
     {
@@ -77,7 +107,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
         build: () => ({
             bpm: 120,
             waveforms: [wave('w1', waveTemplates.sine), wave('w2', waveTemplates.triangle, 12, 0.6)],
-            lanes: { amp: ampEnvLane(ENV_PRESETS.pad('amp')), morph: createLane('morph', 'lfo', false) },
+            lanes: baseLanes({ amp: ampEnvLane(ENV_PRESETS.pad('amp')) }),
+            filters: baseFilters(),
         }),
     },
     {
@@ -88,7 +119,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
             return {
                 bpm: 120,
                 waveforms: [wave('w1', waveTemplates.saw), wave('w2', waveTemplates.square)],
-                lanes: { amp: createLane('amp', 'env', true), morph },
+                lanes: baseLanes({ morph }),
+                filters: baseFilters(),
             }
         },
     },
@@ -97,7 +129,8 @@ export const PRESET_BUILDERS: { name: string; build: () => Patch }[] = [
         build: () => ({
             bpm: 120,
             waveforms: [wave('w1', waveTemplates.tr808, -12, 0.95)],
-            lanes: { amp: ampEnvLane(ENV_PRESETS.kick('amp')), morph: createLane('morph', 'lfo', false) },
+            lanes: baseLanes({ amp: ampEnvLane(ENV_PRESETS.kick('amp')) }),
+            filters: baseFilters(),
         }),
     },
 ]

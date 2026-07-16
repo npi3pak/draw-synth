@@ -1,7 +1,10 @@
 export type Samples = Float32Array
 
+export type WaveType = 'osc' | 'noise'
+
 export type Waveform = {
     id: string
+    type: WaveType
     samples: Samples
     semitones: number
     gain: number
@@ -27,7 +30,15 @@ export type EnvelopeState = {
 
 export type ModMode = 'env' | 'lfo'
 
-export type ModTargetId = 'amp' | 'morph'
+export type ModTargetId = 'amp' | 'morph' | 'filterMorph' | 'filter1' | 'filter2'
+
+export type FilterId = 'f1' | 'f2'
+
+export type FilterState = {
+    enabled: boolean
+    shapes: Samples[]
+    cutoff: number
+}
 
 export const LFO_SYNCS = ['1/1', '1/2', '1/4', '1/8', '1/16', '1/4T', '1/8T'] as const
 
@@ -51,6 +62,7 @@ export type Patch = {
     bpm: number
     waveforms: Waveform[]
     lanes: Record<ModTargetId, ModLane>
+    filters: Record<FilterId, FilterState>
 }
 
 export const WAVE_RESOLUTION = 512
@@ -58,3 +70,5 @@ export const WAVE_RESOLUTION = 512
 export const STAGE_RESOLUTION = 256
 
 export const LFO_RESOLUTION = 256
+
+export const FILTER_RESOLUTION = 128

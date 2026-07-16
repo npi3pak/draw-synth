@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCanvas, pointerNorm } from './useCanvas'
-import { createSamples, paintLine, sampleAt, waveTemplates } from '../synth/curve'
-import { WAVE_RESOLUTION } from '../synth/types'
-import type { SynthEngine } from '../synth/engine'
-import type { Samples, Waveform } from '../synth/types'
+import { createSamples, paintLine, sampleAt, waveTemplates } from '../synth/core/curve'
+import { WAVE_RESOLUTION } from '../synth/core/types'
+import { MAX_WAVES } from '../synth/core/limits'
+import type { SynthEngine } from '../synth/web/engine'
+import type { Samples, Waveform } from '../synth/core/types'
 
 type Props = {
     engine: SynthEngine
     waveforms: Waveform[]
+    view: 'wave' | 'filter'
+    onView: (v: 'wave' | 'filter') => void
     onUpdate: (id: string, samples: Samples) => void
-    onAdd: () => string
+    onAdd: () => string | null
     onRemove: (id: string) => void
     onSemitones: (id: string, semitones: number) => void
+    onSetGain: (id: string, gain: number) => void
+    onSetType: (id: string, type: 'osc' | 'noise') => void
 }
 
 const ACCENT = '#e83535'
@@ -28,7 +33,18 @@ const WAVE_PRESETS: { label: string; make: (n: number) => Samples }[] = [
 
 type Tool = 'draw' | 'erase'
 
-export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemitones }: Props) => {
+export const WavePanel = ({
+    engine,
+    waveforms,
+    view,
+    onView,
+    onUpdate,
+    onAdd,
+    onRemove,
+    onSemitones,
+    onSetGain,
+    onSetType,
+}: Props) => {
     const { wrapRef, canvasRef, size } = useCanvas()
     const [selectedId, setSelectedId] = useState(waveforms[0].id)
     const [tool, setTool] = useState<Tool>('draw')
@@ -71,12 +87,14 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                 return
             }
 
-            drawWave(ctx, waveTemplates.sine(WAVE_RESOLUTION), w, h, '#282828', 'template')
+            if (selected.type === 'osc') drawWave(ctx, waveTemplates.sine(WAVE_RESOLUTION), w, h, '#282828', 'template')
             waveforms.forEach((wave) => {
                 if (wave.id === selectedId) return
-                drawWave(ctx, wave.samples, w, h, MUTED, 'muted')
+                if (wave.type === 'noise') drawNoise(ctx, w, h, MUTED, 0.25)
+                if (wave.type === 'osc') drawWave(ctx, wave.samples, w, h, MUTED, 'muted')
             })
-            drawWave(ctx, selected.samples, w, h, ACCENT, 'active')
+            if (selected.type === 'noise') drawNoise(ctx, w, h, ACCENT, 0.9)
+            if (selected.type === 'osc') drawWave(ctx, selected.samples, w, h, ACCENT, 'active')
         }
         const loop = () => {
             draw()
@@ -89,6 +107,7 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
     const paint = (e: React.PointerEvent) => {
         const canvas = canvasRef.current
         if (!canvas) return
+        if (selected.type === 'noise') return
         const p = pointerNorm(canvas, e, size.w, size.h, PAD)
         const value = tool === 'erase' ? 0.5 : 1 - p.y
         const prev = lastRef.current ?? { x: p.x, y: value }
@@ -98,7 +117,7 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
     }
 
     const onDown = (e: React.PointerEvent) => {
-        if (morphView) return
+        if (morphView || selected.type === 'noise') return
         drawingRef.current = true
         lastRef.current = null
         ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
@@ -118,6 +137,22 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
     return (
         <section className="flex flex-col h-full">
             <header className="flex items-center gap-2 px-3 py-2 border-b border-panel-line">
+                <div className="flex gap-1">
+                    <button
+                        onClick={() => onView('wave')}
+                        className="px-2 py-0.5 rounded text-[11px] uppercase tracking-wider border transition-colors"
+                        style={{ borderColor: view === 'wave' ? ACCENT : '#1c1c1c', color: view === 'wave' ? ACCENT : MUTED }}
+                    >
+                        wave
+                    </button>
+                    <button
+                        onClick={() => onView('filter')}
+                        className="px-2 py-0.5 rounded text-[11px] uppercase tracking-wider border transition-colors"
+                        style={{ borderColor: '#1c1c1c', color: MUTED }}
+                    >
+                        filter
+                    </button>
+                </div>
                 <button
                     onClick={() => setMorphView((v) => !v)}
                     disabled={!canMorph}
@@ -148,14 +183,18 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                     ))}
                 </div>
                 <button
-                    onClick={() => setSelectedId(onAdd())}
-                    className="ml-auto w-6 h-6 rounded border border-panel-line text-fg hover:border-panel-bright leading-none"
+                    onClick={() => {
+                        const id = onAdd()
+                        if (id) setSelectedId(id)
+                    }}
+                    disabled={waveforms.length >= MAX_WAVES}
+                    className="ml-auto w-6 h-6 rounded border border-panel-line text-fg hover:border-panel-bright leading-none disabled:opacity-30"
                 >
                     +
                 </button>
             </header>
 
-            <div className="flex items-center gap-2 px-3 py-1.5 text-xs border-b border-panel-line min-h-[36px]">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs border-b border-panel-line min-h-[36px]">
                 {morphView && (
                     <span className="font-mono text-muted">
                         morph preview · read-only — play a note to see waves morph
@@ -165,7 +204,8 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                     <>
                         <button
                             onClick={() => setTool('draw')}
-                            className="px-2 py-0.5 rounded border transition-colors"
+                            disabled={selected.type === 'noise'}
+                            className="px-2 py-0.5 rounded border transition-colors disabled:opacity-30"
                             style={{
                                 borderColor: tool === 'draw' ? ACCENT : '#1c1c1c',
                                 color: tool === 'draw' ? ACCENT : MUTED,
@@ -175,7 +215,8 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                         </button>
                         <button
                             onClick={() => setTool('erase')}
-                            className="px-2 py-0.5 rounded border transition-colors"
+                            disabled={selected.type === 'noise'}
+                            className="px-2 py-0.5 rounded border transition-colors disabled:opacity-30"
                             style={{
                                 borderColor: tool === 'erase' ? ACCENT : '#1c1c1c',
                                 color: tool === 'erase' ? ACCENT : MUTED,
@@ -185,7 +226,8 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                         </button>
                         <button
                             onClick={clear}
-                            className="px-2 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
+                            disabled={selected.type === 'noise'}
+                            className="px-2 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright disabled:opacity-30"
                         >
                             clear
                         </button>
@@ -196,13 +238,39 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                             {WAVE_PRESETS.map((preset) => (
                                 <button
                                     key={preset.label}
-                                    onClick={() => onUpdate(selected.id, preset.make(WAVE_RESOLUTION))}
+                                    onClick={() => {
+                                        onSetType(selected.id, 'osc')
+                                        onUpdate(selected.id, preset.make(WAVE_RESOLUTION))
+                                    }}
                                     className="px-1.5 py-0.5 rounded font-mono border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
                                 >
                                     {preset.label}
                                 </button>
                             ))}
+                            <button
+                                onClick={() => onSetType(selected.id, 'noise')}
+                                className="px-1.5 py-0.5 rounded font-mono border transition-colors"
+                                style={{
+                                    borderColor: selected.type === 'noise' ? ACCENT : '#1c1c1c',
+                                    color: selected.type === 'noise' ? ACCENT : MUTED,
+                                }}
+                            >
+                                noise
+                            </button>
                         </div>
+
+                        <label className="flex items-center gap-1.5">
+                            <span className="text-muted">vol</span>
+                            <input
+                                type="range"
+                                min={0}
+                                max={1}
+                                step={0.01}
+                                value={selected.gain}
+                                onChange={(e) => onSetGain(selected.id, Number(e.target.value))}
+                                className="w-20 accent-[#e83535]"
+                            />
+                        </label>
 
                         <span className="ml-auto flex items-center gap-1.5">
                             <span className="text-muted mr-0.5">pitch</span>
@@ -250,12 +318,17 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                 <canvas
                     ref={canvasRef}
                     className="absolute inset-0 w-full h-full"
-                    style={{ cursor: morphView ? 'default' : 'crosshair' }}
+                    style={{ cursor: morphView || selected.type === 'noise' ? 'default' : 'crosshair' }}
                     onPointerDown={onDown}
                     onPointerMove={onMove}
                     onPointerUp={onUp}
                     onPointerLeave={onUp}
                 />
+                {!morphView && selected.type === 'noise' && (
+                    <span className="absolute left-1/2 top-3 -translate-x-1/2 font-display text-[11px] uppercase tracking-[0.3em] text-muted pointer-events-none">
+                        noise
+                    </span>
+                )}
             </div>
         </section>
     )
@@ -291,5 +364,29 @@ const drawWave = (
     }
     ctx.stroke()
     ctx.shadowBlur = 0
+    ctx.globalAlpha = 1
+}
+
+const drawNoise = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    color: string,
+    alpha: number,
+) => {
+    const innerW = w - 2 * PAD
+    const innerH = h - 2 * PAD
+    ctx.beginPath()
+    let x = 0
+    while (x <= innerW) {
+        const y = PAD + (0.5 + (Math.random() - 0.5) * 0.92) * innerH
+        if (x === 0) ctx.moveTo(PAD, y)
+        if (x > 0) ctx.lineTo(PAD + x, y)
+        x += 2
+    }
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1.2
+    ctx.globalAlpha = alpha
+    ctx.stroke()
     ctx.globalAlpha = 1
 }

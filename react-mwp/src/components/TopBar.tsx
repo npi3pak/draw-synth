@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Oscilloscope } from './Oscilloscope'
-import { PRESET_BUILDERS } from '../synth/presets'
-import type { SynthEngine } from '../synth/engine'
-import type { Patch } from '../synth/types'
+import { PRESET_BUILDERS } from '../synth/core/presets'
+import type { SynthEngine } from '../synth/web/engine'
+import type { Patch } from '../synth/core/types'
 
 type Props = {
     engine: SynthEngine

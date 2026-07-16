@@ -1,4 +1,4 @@
-import { C3_MIDI, isSharp, noteLabel } from '../synth/notes'
+import { C3_MIDI, isSharp, noteLabel } from '../synth/core/notes'
 
 type Props = {
     octave: number

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useCanvas } from './useCanvas'
-import type { SynthEngine } from '../synth/engine'
+import type { SynthEngine } from '../synth/web/engine'
 
 type Props = {
     engine: SynthEngine

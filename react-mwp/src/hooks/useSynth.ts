@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { createEngine } from '../synth/engine'
-import { C3_MIDI, KEY_TO_SEMITONE } from '../synth/notes'
-import type { SynthEngine } from '../synth/engine'
-import type { ModLane, ModTargetId, Samples } from '../synth/types'
+import { createEngine } from '../synth/web/engine'
+import { C3_MIDI, KEY_TO_SEMITONE } from '../synth/core/notes'
+import type { SynthEngine } from '../synth/web/engine'
+import type { FilterId, FilterState, ModLane, ModTargetId, Samples } from '../synth/core/types'
 
 export const useSynth = () => {
     const engineRef = useRef<SynthEngine | null>(null)
@@ -15,6 +15,7 @@ export const useSynth = () => {
     const subscribe = useCallback((fn: () => void) => engine.subscribe(fn), [engine])
     const snapshot = useSyncExternalStore(subscribe, () => engine.waveforms)
     const lanes = useSyncExternalStore(subscribe, () => engine.lanes)
+    const filters = useSyncExternalStore(subscribe, () => engine.filters)
     const bpm = useSyncExternalStore(subscribe, () => engine.bpm)
 
     useEffect(() => {
@@ -54,8 +55,10 @@ export const useSynth = () => {
         [engine],
     )
 
+    const heldRef = useRef(new Map<string, number>())
+
     useEffect(() => {
-        const held = new Set<string>()
+        const held = heldRef.current
         const onDown = (e: KeyboardEvent) => {
             if (e.repeat) return
             const key = e.key.toLowerCase()
@@ -69,20 +72,28 @@ export const useSynth = () => {
             }
             if (!(key in KEY_TO_SEMITONE)) return
             if (held.has(key)) return
-            held.add(key)
-            noteOn(C3_MIDI + octave * 12 + KEY_TO_SEMITONE[key])
+            const midi = C3_MIDI + octave * 12 + KEY_TO_SEMITONE[key]
+            held.set(key, midi)
+            noteOn(midi)
         }
         const onUp = (e: KeyboardEvent) => {
             const key = e.key.toLowerCase()
-            if (!(key in KEY_TO_SEMITONE)) return
+            const midi = held.get(key)
+            if (midi === undefined) return
             held.delete(key)
-            noteOff(C3_MIDI + octave * 12 + KEY_TO_SEMITONE[key])
+            noteOff(midi)
+        }
+        const onBlur = () => {
+            held.forEach((midi) => noteOff(midi))
+            held.clear()
         }
         window.addEventListener('keydown', onDown)
         window.addEventListener('keyup', onUp)
+        window.addEventListener('blur', onBlur)
         return () => {
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
+            window.removeEventListener('blur', onBlur)
         }
     }, [noteOn, noteOff, octave])
 
@@ -90,14 +101,26 @@ export const useSynth = () => {
         (id: string, samples: Samples) => engine.updateWaveformSamples(id, samples),
         [engine],
     )
-    const addWave = useCallback((): string => engine.addWaveform(), [engine])
+    const addWave = useCallback((): string | null => engine.addWaveform(), [engine])
     const removeWave = useCallback((id: string) => engine.removeWaveform(id), [engine])
     const setSemitones = useCallback(
         (id: string, semitones: number) => engine.setWaveformSemitones(id, semitones),
         [engine],
     )
+    const setWaveGain = useCallback(
+        (id: string, gain: number) => engine.setWaveformGain(id, gain),
+        [engine],
+    )
+    const setWaveType = useCallback(
+        (id: string, type: 'osc' | 'noise') => engine.setWaveformType(id, type),
+        [engine],
+    )
     const setLane = useCallback(
         (target: ModTargetId, lane: ModLane) => engine.setLane(target, lane),
+        [engine],
+    )
+    const setFilter = useCallback(
+        (id: FilterId, state: FilterState) => engine.setFilter(id, state),
         [engine],
     )
     const setBpm = useCallback((value: number) => engine.setBpm(value), [engine])
@@ -107,6 +130,7 @@ export const useSynth = () => {
             engine,
             waveforms: snapshot,
             lanes,
+            filters,
             bpm,
             octave,
             activeNotes,
@@ -116,13 +140,17 @@ export const useSynth = () => {
             removeWave,
             updateWave,
             setSemitones,
+            setWaveGain,
+            setWaveType,
             setLane,
+            setFilter,
             setBpm,
         }),
         [
             engine,
             snapshot,
             lanes,
+            filters,
             bpm,
             octave,
             activeNotes,
@@ -132,7 +160,10 @@ export const useSynth = () => {
             removeWave,
             updateWave,
             setSemitones,
+            setWaveGain,
+            setWaveType,
             setLane,
+            setFilter,
             setBpm,
         ],
     )
