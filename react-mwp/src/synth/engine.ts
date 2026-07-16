@@ -1,10 +1,11 @@
 import { createVoice, envelopeStateOf, releaseVoice, stopVoiceNow } from './voice'
 import { createLane, lfoPhase } from './modulation'
+import { clonePatch } from './presets'
 import { buildPeriodicWave } from './wavetable'
 import { clamp01, morph, sampleAt, waveTemplates } from './curve'
 import { WAVE_RESOLUTION } from './types'
 import type { Voice } from './voice'
-import type { EnvelopeState, ModLane, ModTargetId, Samples, Waveform } from './types'
+import type { EnvelopeState, ModLane, ModTargetId, Patch, Samples, Waveform } from './types'
 
 export type EngineListener = () => void
 
@@ -158,7 +159,7 @@ export class SynthEngine {
         })
     }
 
-    addWaveform(): void {
+    addWaveform(): string {
         const id = `w${this.waveforms.length + 1}-${Math.floor(this.now() * 1000)}`
         const prev = this.waveforms[this.waveforms.length - 1]
         this.waveforms = [
@@ -171,6 +172,7 @@ export class SynthEngine {
             },
         ]
         this.emit()
+        return id
     }
 
     removeWaveform(id: string): void {
@@ -205,6 +207,25 @@ export class SynthEngine {
 
     setLane(target: ModTargetId, lane: ModLane): void {
         this.lanes = { ...this.lanes, [target]: lane }
+        this.emit()
+    }
+
+    private stopAll(): void {
+        const now = this.ctx ? this.ctx.currentTime : 0
+        if (this.ctx) this.voices.forEach((voice) => stopVoiceNow(voice, now))
+        this.voices.clear()
+    }
+
+    getPatch(): Patch {
+        return clonePatch({ bpm: this.bpm, waveforms: this.waveforms, lanes: this.lanes })
+    }
+
+    setPatch(patch: Patch): void {
+        const copy = clonePatch(patch)
+        this.stopAll()
+        this.bpm = copy.bpm
+        this.waveforms = copy.waveforms
+        this.lanes = copy.lanes
         this.emit()
     }
 

@@ -34,9 +34,12 @@ export const pointerNorm = (
     e: PointerEvent | React.PointerEvent,
     w: number,
     h: number,
+    pad = 0,
 ) => {
     const rect = canvas.getBoundingClientRect()
-    const x = (e.clientX - rect.left) / w
-    const y = (e.clientY - rect.top) / h
+    const innerW = Math.max(w - 2 * pad, 1)
+    const innerH = Math.max(h - 2 * pad, 1)
+    const x = (e.clientX - rect.left - pad) / innerW
+    const y = (e.clientY - rect.top - pad) / innerH
     return { x: Math.min(Math.max(x, 0), 1), y: Math.min(Math.max(y, 0), 1) }
 }

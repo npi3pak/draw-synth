@@ -50,11 +50,8 @@ export const Oscilloscope = ({ engine }: Props) => {
     }, [engine, size, canvasRef])
 
     return (
-        <div ref={wrapRef} className="relative h-16 border-y border-panel-line bg-void/60">
+        <div ref={wrapRef} className="relative w-full h-full">
             <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-            <span className="absolute left-3 top-1 font-display text-[10px] uppercase tracking-[0.2em] text-muted">
-                scope
-            </span>
         </div>
     )
 }

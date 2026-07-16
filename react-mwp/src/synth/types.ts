@@ -47,6 +47,12 @@ export type ModLane = {
     lfo: LfoConfig
 }
 
+export type Patch = {
+    bpm: number
+    waveforms: Waveform[]
+    lanes: Record<ModTargetId, ModLane>
+}
+
 export const WAVE_RESOLUTION = 512
 
 export const STAGE_RESOLUTION = 256

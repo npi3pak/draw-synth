@@ -30,6 +30,7 @@ const TARGETS: { id: ModTargetId; label: string }[] = [
 const ACCENT = '#e83535'
 const MUTED = '#6f6f68'
 const HOT = '#e87d35'
+const PAD = 20
 
 type Rect = { x: number; w: number }
 
@@ -98,7 +99,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
     }, [engine, lane, env, size, stage, target, canvasRef])
 
     const applyEnvDraw = (px: number, py: number) => {
-        const w = size.w
+        const w = size.w - 2 * PAD
         const rects = segments(env, w)
         const s = env.sustain.level
         if (stage === 'sustain') {
@@ -126,9 +127,9 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
     const dispatchDraw = (e: React.PointerEvent) => {
         const canvas = canvasRef.current
         if (!canvas) return
-        const p = pointerNorm(canvas, e, size.w, size.h)
+        const p = pointerNorm(canvas, e, size.w, size.h, PAD)
         if (lane.mode === 'lfo') return applyLfoDraw(p.x, p.y)
-        applyEnvDraw(p.x * size.w, p.y)
+        applyEnvDraw(p.x * (size.w - 2 * PAD), p.y)
     }
 
     const onDown = (e: React.PointerEvent) => {
@@ -298,7 +299,7 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                 )}
             </div>
 
-            <div ref={wrapRef} className="flex-1 relative">
+            <div ref={wrapRef} className="flex-1 relative bg-screen">
                 <canvas
                     ref={canvasRef}
                     className="absolute inset-0 w-full h-full cursor-crosshair"
@@ -356,13 +357,17 @@ const drawEnvView = (
     h: number,
     stage: EnvelopeStageName,
 ) => {
-    const rects = segments(env, w)
+    const innerW = w - 2 * PAD
+    const innerH = h - 2 * PAD
+    ctx.save()
+    ctx.translate(PAD, PAD)
+    const rects = segments(env, innerW)
     ctx.strokeStyle = '#ffffff08'
     ctx.lineWidth = 1
     STAGES.forEach((name) => {
         ctx.beginPath()
         ctx.moveTo(rects[name].x, 0)
-        ctx.lineTo(rects[name].x, h)
+        ctx.lineTo(rects[name].x, innerH)
         ctx.stroke()
     })
 
@@ -370,18 +375,18 @@ const drawEnvView = (
         const rect = rects[play.phase]
         ctx.save()
         ctx.beginPath()
-        ctx.rect(rect.x, 0, rect.w, h)
+        ctx.rect(rect.x, 0, rect.w, innerH)
         ctx.clip()
-        envelopePath(ctx, env, rects, w, h)
-        ctx.lineTo(w, h)
-        ctx.lineTo(0, h)
+        envelopePath(ctx, env, rects, innerW, innerH)
+        ctx.lineTo(innerW, innerH)
+        ctx.lineTo(0, innerH)
         ctx.closePath()
         ctx.fillStyle = '#e87d352e'
         ctx.fill()
         ctx.restore()
     }
 
-    envelopePath(ctx, env, rects, w, h)
+    envelopePath(ctx, env, rects, innerW, innerH)
     ctx.strokeStyle = ACCENT
     ctx.lineWidth = 2.5
     ctx.shadowBlur = 10
@@ -390,13 +395,14 @@ const drawEnvView = (
     ctx.shadowBlur = 0
 
     ctx.fillStyle = '#e8353518'
-    ctx.fillRect(rects[stage].x, 0, rects[stage].w, h)
+    ctx.fillRect(rects[stage].x, 0, rects[stage].w, innerH)
 
     if (play.phase !== 'idle' && play.phase !== 'lfo') {
         const rect = rects[play.phase]
         const px = play.phase === 'sustain' ? rect.x + rect.w / 2 : rect.x + play.progress * rect.w
-        drawPlayhead(ctx, px, (1 - play.value) * h, h)
+        drawPlayhead(ctx, px, (1 - play.value) * innerH, innerH)
     }
+    ctx.restore()
 }
 
 const drawLfo = (
@@ -406,21 +412,25 @@ const drawLfo = (
     w: number,
     h: number,
 ) => {
+    const innerW = w - 2 * PAD
+    const innerH = h - 2 * PAD
+    ctx.save()
+    ctx.translate(PAD, PAD)
     ctx.strokeStyle = '#ffffff08'
     ctx.lineWidth = 1
     ctx.beginPath()
-    ctx.moveTo(0, h / 2)
-    ctx.lineTo(w, h / 2)
+    ctx.moveTo(0, innerH / 2)
+    ctx.lineTo(innerW, innerH / 2)
     ctx.stroke()
 
     ctx.beginPath()
-    const steps = Math.max(Math.floor(w), 2)
+    const steps = Math.max(Math.floor(innerW), 2)
     let i = 0
     while (i <= steps) {
         const t = i / steps
-        const y = (1 - sampleAt(lane.lfo.shape, t)) * h
+        const y = (1 - sampleAt(lane.lfo.shape, t)) * innerH
         if (i === 0) ctx.moveTo(0, y)
-        if (i > 0) ctx.lineTo(t * w, y)
+        if (i > 0) ctx.lineTo(t * innerW, y)
         i += 1
     }
     ctx.strokeStyle = ACCENT
@@ -430,8 +440,9 @@ const drawLfo = (
     ctx.stroke()
     ctx.shadowBlur = 0
 
-    const px = play.progress * w
-    drawPlayhead(ctx, px, (1 - play.value) * h, h)
+    const px = play.progress * innerW
+    drawPlayhead(ctx, px, (1 - play.value) * innerH, innerH)
+    ctx.restore()
 }
 
 const drawPlayhead = (ctx: CanvasRenderingContext2D, px: number, y: number, h: number) => {

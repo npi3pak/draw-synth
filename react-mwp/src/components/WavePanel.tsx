@@ -9,13 +9,14 @@ type Props = {
     engine: SynthEngine
     waveforms: Waveform[]
     onUpdate: (id: string, samples: Samples) => void
-    onAdd: () => void
+    onAdd: () => string
     onRemove: (id: string) => void
     onSemitones: (id: string, semitones: number) => void
 }
 
 const ACCENT = '#e83535'
 const MUTED = '#6f6f68'
+const PAD = 20
 
 const WAVE_PRESETS: { label: string; make: (n: number) => Samples }[] = [
     { label: 'sin', make: waveTemplates.sine },
@@ -59,8 +60,8 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
             ctx.strokeStyle = '#ffffff0c'
             ctx.lineWidth = 1
             ctx.beginPath()
-            ctx.moveTo(0, h / 2)
-            ctx.lineTo(w, h / 2)
+            ctx.moveTo(PAD, h / 2)
+            ctx.lineTo(w - PAD, h / 2)
             ctx.stroke()
 
             if (morphView) {
@@ -88,7 +89,7 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
     const paint = (e: React.PointerEvent) => {
         const canvas = canvasRef.current
         if (!canvas) return
-        const p = pointerNorm(canvas, e, size.w, size.h)
+        const p = pointerNorm(canvas, e, size.w, size.h, PAD)
         const value = tool === 'erase' ? 0.5 : 1 - p.y
         const prev = lastRef.current ?? { x: p.x, y: value }
         const next = paintLine(selected.samples, prev.x, prev.y, p.x, value)
@@ -147,7 +148,7 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                     ))}
                 </div>
                 <button
-                    onClick={onAdd}
+                    onClick={() => setSelectedId(onAdd())}
                     className="ml-auto w-6 h-6 rounded border border-panel-line text-fg hover:border-panel-bright leading-none"
                 >
                     +
@@ -245,7 +246,7 @@ export const WavePanel = ({ engine, waveforms, onUpdate, onAdd, onRemove, onSemi
                 )}
             </div>
 
-            <div ref={wrapRef} className="flex-1 relative">
+            <div ref={wrapRef} className="flex-1 relative bg-screen">
                 <canvas
                     ref={canvasRef}
                     className="absolute inset-0 w-full h-full"
@@ -269,13 +270,16 @@ const drawWave = (
     kind: 'template' | 'muted' | 'active',
 ) => {
     ctx.beginPath()
-    const steps = Math.max(w, 2)
+    const innerW = w - 2 * PAD
+    const innerH = h - 2 * PAD
+    const steps = Math.max(innerW, 2)
     let i = 0
     while (i <= steps) {
         const t = i / steps
-        const y = (1 - sampleAt(samples, t)) * h
-        if (i === 0) ctx.moveTo(0, y)
-        if (i > 0) ctx.lineTo(t * w, y)
+        const x = PAD + t * innerW
+        const y = PAD + (1 - sampleAt(samples, t)) * innerH
+        if (i === 0) ctx.moveTo(x, y)
+        if (i > 0) ctx.lineTo(x, y)
         i += 1
     }
     ctx.strokeStyle = color

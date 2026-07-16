@@ -90,7 +90,7 @@ export const useSynth = () => {
         (id: string, samples: Samples) => engine.updateWaveformSamples(id, samples),
         [engine],
     )
-    const addWave = useCallback(() => engine.addWaveform(), [engine])
+    const addWave = useCallback((): string => engine.addWaveform(), [engine])
     const removeWave = useCallback((id: string) => engine.removeWaveform(id), [engine])
     const setSemitones = useCallback(
         (id: string, semitones: number) => engine.setWaveformSemitones(id, semitones),
