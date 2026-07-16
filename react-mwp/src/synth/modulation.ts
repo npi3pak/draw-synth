@@ -1,7 +1,16 @@
 import { createDefaultEnvelope } from './envelope'
-import { createSamples } from './curve'
+import { createSamples, waveTemplates } from './curve'
 import { LFO_RESOLUTION } from './types'
 import type { LfoSync, ModLane, ModMode, ModTargetId, Samples } from './types'
+
+export const LFO_SHAPE_PRESETS: { name: string; make: (n: number) => Samples }[] = [
+    { name: 'sine', make: waveTemplates.sine },
+    { name: 'triangle', make: waveTemplates.triangle },
+    { name: 'ramp up', make: (n) => createSamples(n, (t) => t) },
+    { name: 'ramp down', make: waveTemplates.saw },
+    { name: 'square', make: waveTemplates.square },
+    { name: 'pulse', make: (n) => createSamples(n, (t) => (t < 0.25 ? 1 : 0)) },
+]
 
 export const SYNC_BEATS: Record<LfoSync, number> = {
     '1/1': 4,

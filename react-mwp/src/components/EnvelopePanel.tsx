@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useCanvas, pointerNorm } from './useCanvas'
 import { paintLine, clamp01, sampleAt } from '../synth/curve'
 import { ENV_PRESETS } from '../synth/envelope'
-import { lfoRateHz } from '../synth/modulation'
-import { LFO_SYNCS } from '../synth/types'
+import { lfoRateHz, LFO_SHAPE_PRESETS } from '../synth/modulation'
+import { cloneEnv, cloneSamples } from '../synth/presets'
+import { LFO_RESOLUTION, LFO_SYNCS } from '../synth/types'
 import type { SynthEngine } from '../synth/engine'
 import type {
     Envelope,
@@ -12,7 +13,11 @@ import type {
     LfoSync,
     ModLane,
     ModTargetId,
+    Samples,
 } from '../synth/types'
+
+type EnvPreset = { name: string; env: Envelope }
+type LfoPreset = { name: string; samples: Samples }
 
 type Props = {
     engine: SynthEngine
@@ -71,6 +76,12 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
     const { wrapRef, canvasRef, size } = useCanvas()
     const [target, setTarget] = useState<ModTargetId>('amp')
     const [stage, setStage] = useState<EnvelopeStageName>('attack')
+    const [envPresets, setEnvPresets] = useState<EnvPreset[]>(() =>
+        Object.entries(ENV_PRESETS).map(([name, make]) => ({ name, env: make(name) })),
+    )
+    const [lfoPresets, setLfoPresets] = useState<LfoPreset[]>(() =>
+        LFO_SHAPE_PRESETS.map((p) => ({ name: p.name, samples: p.make(LFO_RESOLUTION) })),
+    )
     const lastRef = useRef<{ x: number; y: number } | null>(null)
     const drawingRef = useRef(false)
 
@@ -157,6 +168,27 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
             ...lane,
             env: { ...env, [name]: { ...env[name], ms: Math.max(1, Math.min(ms, 8000)) } },
         })
+
+    const applyEnvPreset = (index: number) => {
+        const preset = envPresets[index]
+        if (!preset) return
+        onChangeLane(target, { ...lane, env: { ...cloneEnv(preset.env), id: env.id } })
+    }
+    const saveEnvPreset = () => {
+        const name = window.prompt('Save envelope preset as:')
+        if (!name) return
+        setEnvPresets((prev) => [...prev, { name, env: cloneEnv(env) }])
+    }
+    const applyLfoPreset = (index: number) => {
+        const preset = lfoPresets[index]
+        if (!preset) return
+        onChangeLane(target, { ...lane, lfo: { ...lane.lfo, shape: cloneSamples(preset.samples) } })
+    }
+    const saveLfoPreset = () => {
+        const name = window.prompt('Save LFO shape as:')
+        if (!name) return
+        setLfoPresets((prev) => [...prev, { name, samples: cloneSamples(lane.lfo.shape) }])
+    }
 
     const dimmed = target === 'morph' && !lane.active
 
@@ -245,21 +277,26 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                             </span>
                         )}
                         <span className="ml-auto flex items-center gap-1">
-                            <span className="text-muted mr-0.5">preset</span>
-                            {Object.keys(ENV_PRESETS).map((name) => (
-                                <button
-                                    key={name}
-                                    onClick={() =>
-                                        onChangeLane(target, {
-                                            ...lane,
-                                            env: ENV_PRESETS[name](env.id),
-                                        })
-                                    }
-                                    className="px-1.5 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
-                                >
-                                    {name}
-                                </button>
-                            ))}
+                            <select
+                                value=""
+                                onChange={(e) => applyEnvPreset(Number(e.target.value))}
+                                className="bg-void border border-panel-line rounded px-1.5 py-0.5 text-muted outline-none"
+                            >
+                                <option value="" disabled>
+                                    preset
+                                </option>
+                                {envPresets.map((p, i) => (
+                                    <option key={p.name} value={i} className="bg-panel text-fg">
+                                        {p.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                onClick={saveEnvPreset}
+                                className="px-1.5 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
+                            >
+                                save
+                            </button>
                         </span>
                     </>
                 )}
@@ -292,8 +329,30 @@ export const EnvelopePanel = ({ engine, lanes, bpm, onChangeLane }: Props) => {
                                 className="w-24 accent-[#e83535]"
                             />
                         </label>
-                        <span className="ml-auto font-mono text-muted">
-                            {lfoRateHz(bpm, lane.lfo.sync).toFixed(2)} Hz
+                        <span className="ml-auto flex items-center gap-1">
+                            <select
+                                value=""
+                                onChange={(e) => applyLfoPreset(Number(e.target.value))}
+                                className="bg-void border border-panel-line rounded px-1.5 py-0.5 text-muted outline-none"
+                            >
+                                <option value="" disabled>
+                                    shape
+                                </option>
+                                {lfoPresets.map((p, i) => (
+                                    <option key={p.name} value={i} className="bg-panel text-fg">
+                                        {p.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                onClick={saveLfoPreset}
+                                className="px-1.5 py-0.5 rounded border border-panel-line text-muted hover:text-fg hover:border-panel-bright"
+                            >
+                                save
+                            </button>
+                            <span className="font-mono text-muted ml-1">
+                                {lfoRateHz(bpm, lane.lfo.sync).toFixed(2)} Hz
+                            </span>
                         </span>
                     </>
                 )}
