@@ -36,3 +36,10 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+
+# Xcode / iOS
+ios/DrawSynth.xcodeproj/
+ios/build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
