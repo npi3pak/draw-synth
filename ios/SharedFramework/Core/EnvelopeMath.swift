@@ -101,19 +101,3 @@ public enum Notes {
     }
 }
 
-public enum PatchFactory {
-    public static func makeDefault() -> SynthPatch {
-        SynthPatch(
-            bpm: 120,
-            waves: [
-                DrawnWave(
-                    samples: WaveTemplate.sine.render(SynthLimits.waveResolution),
-                    semitones: 0,
-                    gain: 0.8
-                ),
-            ],
-            ampLane: Modulation.makeLane(target: .amp, mode: .env, active: true),
-            morphLane: Modulation.makeLane(target: .morph, mode: .lfo, active: false)
-        )
-    }
-}

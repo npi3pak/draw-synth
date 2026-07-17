@@ -13,6 +13,15 @@ public struct ContentView: View {
         vm.expandedPanel == nil ? 92 : 44
     }
 
+    @ViewBuilder
+    private var leftPanel: some View {
+        if vm.leftView == .filter {
+            FilterPanelView(vm: vm)
+        } else {
+            WavePanelView(vm: vm)
+        }
+    }
+
     public var body: some View {
         ZStack {
             Theme.void.ignoresSafeArea()
@@ -26,12 +35,12 @@ public struct ContentView: View {
                 Group {
                     switch vm.expandedPanel {
                     case .wave:
-                        WavePanelView(vm: vm)
+                        leftPanel
                     case .mod:
                         ModPanelView(vm: vm)
                     case nil:
                         HStack(spacing: 0) {
-                            WavePanelView(vm: vm)
+                            leftPanel
                             Rectangle().fill(Theme.panelLine).frame(width: 1)
                             ModPanelView(vm: vm)
                         }

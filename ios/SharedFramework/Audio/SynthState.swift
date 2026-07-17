@@ -8,11 +8,13 @@ public enum SynthCommand {
 }
 
 public final class WaveTableSet {
+    public let type: WaveType
     public let mips: [[Float]]
     public let semitoneRatio: Double
     public let gain: Float
 
-    public init(mips: [[Float]], semitones: Int, gain: Double) {
+    public init(type: WaveType, mips: [[Float]], semitones: Int, gain: Double) {
+        self.type = type
         self.mips = mips
         self.semitoneRatio = pow(2, Double(semitones) / 12)
         self.gain = Float(gain)
@@ -49,17 +51,45 @@ public final class LaneSnapshot {
     }
 }
 
+public final class FilterSnapshot {
+    public let enabled: Bool
+    public let shapes: [[Float]]
+    public let cutoff: Double
+
+    public init(patch: FilterPatch) {
+        enabled = patch.enabled
+        shapes = patch.shapes
+        cutoff = patch.cutoff
+    }
+}
+
 public final class PatchSnapshot {
     public let waves: [WaveTableSet]
+    public let oscIndices: [Int]
     public let amp: LaneSnapshot
     public let morph: LaneSnapshot
+    public let filterMorph: LaneSnapshot
+    public let filter1Lane: LaneSnapshot
+    public let filter2Lane: LaneSnapshot
+    public let filter1: FilterSnapshot
+    public let filter2: FilterSnapshot
     public let bpm: Double
 
-    public init(waves: [WaveTableSet], amp: LaneSnapshot, morph: LaneSnapshot, bpm: Double) {
+    public init(waves: [WaveTableSet], patch: SynthPatch) {
         self.waves = waves
-        self.amp = amp
-        self.morph = morph
-        self.bpm = bpm
+        var osc: [Int] = []
+        for (i, wave) in waves.enumerated() where wave.type == .osc {
+            osc.append(i)
+        }
+        oscIndices = osc
+        amp = LaneSnapshot(lane: patch.ampLane)
+        morph = LaneSnapshot(lane: patch.morphLane)
+        filterMorph = LaneSnapshot(lane: patch.filterMorphLane)
+        filter1Lane = LaneSnapshot(lane: patch.filter1Lane)
+        filter2Lane = LaneSnapshot(lane: patch.filter2Lane)
+        filter1 = FilterSnapshot(patch: patch.filter1)
+        filter2 = FilterSnapshot(patch: patch.filter2)
+        bpm = patch.bpm
     }
 }
 
@@ -79,10 +109,28 @@ struct Voice {
     var startOrder: UInt64 = 0
 }
 
+// One biquad bank = FilterMath.bands peaking sections in series.
+// Layout per band: b0 b1 b2 a1 a2 z1 z2 currentDb → stride 8.
+final class BiquadBank {
+    static let stride = 8
+    var data: ContiguousArray<Float>
+    var bypassed = true
+
+    init() {
+        data = ContiguousArray(repeating: 0, count: FilterMath.bands * BiquadBank.stride)
+        for band in 0..<FilterMath.bands {
+            data[band * BiquadBank.stride + 0] = 1
+        }
+    }
+}
+
 public final class SynthState: @unchecked Sendable {
     // MARK: — Render-thread owned
     var snapshot: PatchSnapshot
     var voices: ContiguousArray<Voice>
+    let bank1 = BiquadBank()
+    let bank2 = BiquadBank()
+    var noiseSeed: UInt32 = 0x12345678
     public var sampleRate: Double = 44100
     var sampleClock: Double = 0
     var noteCounter: UInt64 = 0
@@ -102,6 +150,9 @@ public final class SynthState: @unchecked Sendable {
     public var uiAmpValue: Float = 0
     public var uiAmpProgress: Float = 0
     public var uiMorphValue: Float = 0
+    public var uiFilterMorph: Float = 0
+    public var uiCutoff1: Float = 0.55
+    public var uiCutoff2: Float = 0.55
     public var uiClock: Double = 0
     public var uiVoiceCount: Int = 0
 
@@ -143,22 +194,12 @@ public final class SynthState: @unchecked Sendable {
                index < prev.waves.count,
                prevPatch.waves[index].id == wave.id,
                prevPatch.waves[index].samples == wave.samples {
-                if prevPatch.waves[index].semitones == wave.semitones,
-                   prevPatch.waves[index].gain == wave.gain {
-                    waves.append(prev.waves[index])
-                    continue
-                }
-                waves.append(WaveTableSet(mips: prev.waves[index].mips, semitones: wave.semitones, gain: wave.gain))
+                waves.append(WaveTableSet(type: wave.type, mips: prev.waves[index].mips, semitones: wave.semitones, gain: wave.gain))
                 continue
             }
-            waves.append(WaveTableSet(mips: Wavetable.renderMips(wave.samples), semitones: wave.semitones, gain: wave.gain))
+            waves.append(WaveTableSet(type: wave.type, mips: Wavetable.renderMips(wave.samples), semitones: wave.semitones, gain: wave.gain))
         }
-        return PatchSnapshot(
-            waves: waves,
-            amp: LaneSnapshot(lane: patch.ampLane),
-            morph: LaneSnapshot(lane: patch.morphLane),
-            bpm: patch.bpm
-        )
+        return PatchSnapshot(waves: waves, patch: patch)
     }
 
     // MARK: — Control API (UI thread)

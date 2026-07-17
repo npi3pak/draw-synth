@@ -20,10 +20,46 @@ public struct TopBarView: View {
                 .tracking(3)
                 .foregroundColor(Theme.accent)
 
+            Menu {
+                ForEach(Array(vm.presetSlots.enumerated()), id: \.offset) { index, slot in
+                    Button(slot.name) { vm.loadPreset(index) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(vm.presetSlots[vm.presetIndex].name)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundColor(Theme.text)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7))
+                        .foregroundColor(Theme.muted)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Theme.panelLine, lineWidth: 1)
+                )
+            }
+            Button(action: {
+                vm.savePreset()
+                Haptic.press()
+            }) {
+                Text("SAVE")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundColor(Theme.muted)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(Theme.panelLine, lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+
             Spacer(minLength: 4)
 
             OscilloscopeView(state: vm.audio.state)
-                .frame(width: 150, height: 26)
+                .frame(width: 130, height: 26)
 
             Spacer(minLength: 4)
 

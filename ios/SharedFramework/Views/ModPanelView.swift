@@ -28,26 +28,27 @@ public struct ModPanelView: View {
     // MARK: — Header
 
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Text("MOD")
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .tracking(2)
                 .foregroundColor(Theme.muted)
-            PanelChip(label: "Amp", active: vm.selectedTarget == .amp) {
-                vm.selectedTarget = .amp
-                Haptic.select()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(ModTarget.allCases, id: \.self) { target in
+                        PanelChip(label: target.label, active: vm.selectedTarget == target) {
+                            vm.selectedTarget = target
+                            Haptic.select()
+                        }
+                    }
+                }
             }
-            PanelChip(label: "Morph", active: vm.selectedTarget == .morph) {
-                vm.selectedTarget = .morph
-                Haptic.select()
-            }
-            if vm.selectedTarget == .morph {
+            if vm.selectedTarget != .amp {
                 PanelChip(label: lane.active ? "on" : "off", active: lane.active, activeColor: Theme.hot) {
                     vm.updateLane { $0.active.toggle() }
                     Haptic.tap()
                 }
             }
-            Spacer(minLength: 0)
             PanelChip(label: "ENV", active: lane.mode == .env) {
                 vm.updateLane { $0.mode = .env }
             }
@@ -113,9 +114,28 @@ public struct ModPanelView: View {
                     .foregroundColor(Theme.muted)
             }
             Spacer(minLength: 0)
+            Menu {
+                ForEach(EnvPreset.allCases, id: \.self) { preset in
+                    Button(preset.rawValue) { vm.applyEnvPreset(preset) }
+                }
+            } label: {
+                presetMenuLabel("preset ▾")
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
+    }
+
+    private func presetMenuLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundColor(Theme.muted)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(Theme.panelLine, lineWidth: 1)
+            )
     }
 
     private var stageMs: Double {
@@ -128,6 +148,13 @@ public struct ModPanelView: View {
     }
 
     private var lfoControls: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            lfoControlsRow.padding(.horizontal, 10)
+        }
+        .frame(height: 32)
+    }
+
+    private var lfoControlsRow: some View {
         HStack(spacing: 4) {
             ForEach(LfoSync.allCases, id: \.self) { sync in
                 PanelChip(label: sync.rawValue, active: lane.lfo.sync == sync) {
@@ -147,8 +174,14 @@ public struct ModPanelView: View {
             Text(String(format: "%.2f Hz", Modulation.lfoRateHz(bpm: vm.patch.bpm, sync: lane.lfo.sync)))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(Theme.muted)
+            Menu {
+                ForEach(LfoShapePreset.allCases, id: \.self) { preset in
+                    Button(preset.rawValue) { vm.applyLfoShapePreset(preset) }
+                }
+            } label: {
+                presetMenuLabel("shape ▾")
+            }
         }
-        .padding(.horizontal, 10)
         .padding(.vertical, 5)
     }
 
@@ -183,7 +216,7 @@ public struct ModPanelView: View {
             )
         }
         .background(Theme.void.opacity(0.6))
-        .opacity(vm.selectedTarget == .morph && !lane.active ? 0.45 : 1)
+        .opacity(vm.selectedTarget != .amp && !lane.active ? 0.45 : 1)
     }
 
     private func handleDrag(_ location: CGPoint, size: CGSize) {

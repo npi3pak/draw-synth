@@ -83,10 +83,11 @@ public enum CurveMath {
 }
 
 public enum WaveTemplate: String, CaseIterable, Sendable {
-    case sine
+    case sine = "sin"
     case saw
-    case square
-    case triangle
+    case square = "sqr"
+    case triangle = "tri"
+    case tr808 = "808"
 
     public func render(_ n: Int) -> [Float] {
         switch self {
@@ -98,6 +99,9 @@ public enum WaveTemplate: String, CaseIterable, Sendable {
             return CurveMath.createCycle(n) { $0 < 0.5 ? 1 : 0 }
         case .triangle:
             return CurveMath.createCycle(n) { $0 < 0.5 ? $0 * 2 : 2 - $0 * 2 }
+        case .tr808:
+            let k = 2.4
+            return CurveMath.createCycle(n) { 0.5 + 0.5 * tanh(k * sin($0 * 2 * .pi)) / tanh(k) }
         }
     }
 }
